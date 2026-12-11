@@ -1,8 +1,11 @@
+import PrivacyBody from "./PrivacyBody";
+
 function Privacy() {
   return (
-    <div>
+    <article className="pp">
       <h1>Privacy Policy</h1>
-    </div>
+      <PrivacyBody />
+    </article>
   );
 }
 

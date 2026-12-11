@@ -1,0 +1,134 @@
+{% extends "admin/base_site.html" %}
+{% load i18n l10n %}
+
+{% block coltype %}{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+{% block sidebar %}{% endblock %}
+
+{% block content %}
+{% url 'admin:guard_scan_changelist' as scans_url %}
+{% url 'admin:guard_download_changelist' as downloads_url %}
+{% url 'admin:auth_user_changelist' as users_url %}
+<div id="content-main" class="tgd">
+
+  {# ---- row 1: the numbers ---- #}
+  <div class="tgd-cards">
+    <a class="tgd-card" href="{{ scans_url }}">
+      <span class="tgd-label">Total scans</span>
+      <span class="tgd-num">{{ dash.total }}</span>
+      <span class="tgd-sub">{{ dash.scans_today }} today</span>
+    </a>
+    <a class="tgd-card" href="{{ scans_url }}">
+      <span class="tgd-label">Last 14 days</span>
+      <span class="tgd-num">{{ dash.scans_14d }}</span>
+      <span class="tgd-sub">scans</span>
+    </a>
+    <a class="tgd-card is-bad" href="{{ scans_url }}?verdict__exact=phishing">
+      <span class="tgd-label">Phishing found</span>
+      <span class="tgd-num">{{ dash.phishing }}</span>
+      <span class="tgd-sub">{{ dash.phishing_pct|unlocalize }}% of all scans</span>
+    </a>
+    <a class="tgd-card" href="{{ downloads_url }}">
+      <span class="tgd-label">Downloads</span>
+      <span class="tgd-num">{{ dash.downloads_total }}</span>
+      <span class="tgd-sub">{{ dash.downloads_7d }} in the last 7 days</span>
+    </a>
+    <a class="tgd-card" href="{{ users_url }}">
+      <span class="tgd-label">Accounts</span>
+      <span class="tgd-num">{{ dash.accounts }}</span>
+      <span class="tgd-sub">registered users</span>
+    </a>
+  </div>
+
+  {# ---- row 2: chart beside verdicts + security ---- #}
+  <div class="tgd-grid">
+    <section class="tgd-panel">
+      <div class="tgd-head"><h3>Scans per day</h3><span>Last 14 days</span></div>
+      <div class="tgd-chart">
+        {% for c in dash.chart %}
+        <div class="tgd-col" title="{{ c.full }}: {{ c.n }}">
+          <div class="tgd-plot">
+            <div class="tgd-bar{% if c.is_today %} is-today{% endif %}{% if not c.n %} is-empty{% endif %}" style="height:{{ c.h|unlocalize }}%"></div>
+          </div>
+          <div class="tgd-day{% if c.is_today %} is-today{% endif %}">{{ c.label }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <div class="tgd-stack-col">
+      <section class="tgd-panel">
+        <div class="tgd-head"><h3>Verdicts</h3><span>{{ dash.total }} total</span></div>
+        <div class="tgd-stack">
+          {% for v in dash.verdicts %}<i class="tgd-{{ v.key }}" style="width:{{ v.pct|unlocalize }}%"></i>{% endfor %}
+        </div>
+        <ul class="tgd-legend">
+          {% for v in dash.verdicts %}
+          <li class="tgd-{{ v.key }}"><span class="tgd-dot"></span>{{ v.label }}<b>{{ v.n }}</b><small>{{ v.pct|unlocalize }}%</small></li>
+          {% endfor %}
+        </ul>
+      </section>
+
+      <section class="tgd-panel tgd-security">
+        <div class="tgd-head"><h3>Your sign-in</h3></div>
+        {% if dash.security.enabled %}
+          <p><span class="tgd-ok">&#10003;</span> Two-step sign-in is on ({{ dash.security.label }}).</p>
+        {% else %}
+          <p>Two-step sign-in is not set up yet.</p>
+        {% endif %}
+        {% url 'two_factor:profile' as sec_url %}{% if sec_url %}<a href="{{ sec_url }}">Manage</a>{% endif %}
+      </section>
+    </div>
+  </div>
+
+  {# ---- row 3: recent activity ---- #}
+  <div class="tgd-grid">
+    <section class="tgd-panel">
+      <div class="tgd-head"><h3>Recent downloads</h3><a href="{{ downloads_url }}">View all</a></div>
+      <table class="tgd-table">
+        <thead><tr><th>When</th><th>User</th><th>File</th><th>Verdict</th></tr></thead>
+        <tbody>
+          {% for d in dash.recent_downloads %}
+          <tr>
+            <td>{{ d.downloaded_at|date:"M j, H:i" }}</td>
+            <td>{{ d.user_email|default:"-" }}</td>
+            <td>{{ d.filename }}</td>
+            <td><span class="tgd-pill tgd-{{ d.verdict }}">{{ d.verdict }}</span>{{ d.risk_score }}%</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="tgd-empty">No downloads yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <div class="tgd-stack-col">
+      <section class="tgd-panel">
+        <div class="tgd-head"><h3>Latest phishing</h3><a href="{{ scans_url }}?verdict__exact=phishing">View all</a></div>
+        <ul class="tgd-list">
+          {% for s in dash.recent_threats %}
+          <li>
+            {% url 'admin:guard_scan_change' s.pk as scan_url %}
+            <a href="{{ scan_url }}">{{ s.input_ref|truncatechars:60 }}</a>
+            <small>{{ s.scan_type|upper }} &middot; {{ s.risk_score }}% &middot; {{ s.scanned_at|date:"M j, H:i" }}</small>
+          </li>
+          {% empty %}
+          <li class="tgd-empty">Nothing flagged yet.</li>
+          {% endfor %}
+        </ul>
+      </section>
+
+      <section class="tgd-panel">
+        <div class="tgd-head"><h3>Manage</h3></div>
+        <ul class="tgd-list">
+          {% for app in app_list %}{% for model in app.models %}
+          {% if model.admin_url %}<li><a href="{{ model.admin_url }}">{{ model.name }}</a></li>{% endif %}
+          {% endfor %}{% endfor %}
+        </ul>
+      </section>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

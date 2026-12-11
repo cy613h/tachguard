@@ -1,0 +1,55 @@
+{% extends "two_factor/_base_focus.html" %}
+{% load i18n %}
+{% load two_factor_tags %}
+
+{% block extra_media %}{{ form.media }}{% endblock %}
+
+{% block content %}
+  <h1>{% block title %}{% if wizard.steps.current == 'auth' %}Admin sign-in{% elif wizard.steps.current == 'backup' %}Use a backup code{% else %}Check your second step{% endif %}{% endblock %}</h1>
+
+  {% if wizard.steps.current == 'auth' %}
+    <p class="tfa-lede">Use your TachGuard admin username and password.</p>
+  {% elif wizard.steps.current == 'token' %}
+    <p class="tfa-lede">{{ device|as_verbose_action }}</p>
+    {% if challenge_failed %}
+      <div class="tfa-alert tfa-alert-error" role="alert">
+        <p>We could not send the code to your phone. Choose another method below, or use a backup code.</p>
+      </div>
+    {% endif %}
+  {% elif wizard.steps.current == 'backup' %}
+    <p class="tfa-lede">Enter one of the backup codes you saved when you set up two-step sign-in. Each code works once.</p>
+  {% endif %}
+
+  <form action="" method="post">
+    {% csrf_token %}
+    {% include "two_factor/_wizard_forms.html" %}
+
+    {# hidden submit button to enable [enter] key #}
+    <input type="submit" value="" hidden />
+
+    {% if other_devices %}
+      <p class="tfa-or">Or use another method</p>
+      <div class="tfa-others">
+        {% for other in other_devices %}
+          <button name="challenge_device" value="{{ other.persistent_id }}" class="btn btn-secondary btn-block" type="submit" formnovalidate>
+            {{ other|as_action }}
+          </button>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="tfa-actions">
+      {% if wizard.steps.prev %}
+        <button name="wizard_goto_step" type="submit" value="{{ wizard.steps.prev }}" formnovalidate class="btn btn-secondary">Back</button>
+      {% endif %}
+      <button type="submit" class="btn btn-primary">{% if wizard.steps.current == 'auth' %}Continue{% else %}Sign in{% endif %}</button>
+    </div>
+  </form>
+
+  {% if backup_tokens and wizard.steps.current != 'backup' %}
+    <form action="" method="post" class="tfa-backup">
+      {% csrf_token %}
+      <button name="wizard_goto_step" type="submit" value="backup" class="btn btn-link" formnovalidate>Lost your phone? Use a backup code</button>
+    </form>
+  {% endif %}
+{% endblock %}

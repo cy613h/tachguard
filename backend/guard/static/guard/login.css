@@ -1,0 +1,383 @@
+/* TachGuard admin: sign-in and two-step setup pages. Matches the sign-up dialog in the app. */
+
+:root {
+  --navy: #182161; --navy-mid: #10295d; --navy-deep: #0a1040;
+  --ink: #121838; --muted: #5a6080; --line: #d8dcee; --field: #f5f6fb; --sheet: #ffffff;
+  --danger: #b42318; --danger-bg: #fef3f2; --danger-line: #fecdca;
+  --ok: #067647; --focus: rgba(24, 33, 97, 0.14); --link: #182161;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #eaeeff; --muted: #a9b0d6; --line: #2c3470; --field: #0b1038; --sheet: #111742;
+    --danger: #ff9b92; --danger-bg: #3a1218; --danger-line: #6b2630;
+    --ok: #5fd39a; --focus: rgba(157, 176, 255, 0.28); --link: #9db0ff;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  min-height: 100vh; display: grid; place-items: center; padding: 20px;
+  font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  font-size: 15px; line-height: 1.5; color: var(--ink);
+  background: radial-gradient(90% 70% at 15% 0%, #1f2c8a 0%, var(--navy) 38%, var(--navy-deep) 100%);
+}
+
+/* ---------- the card ---------- */
+.tfa {
+  display: grid; grid-template-columns: 5fr 6fr; width: min(900px, 100%);
+  border-radius: 22px; overflow: hidden; background: var(--sheet);
+  box-shadow: 0 32px 90px rgba(2, 4, 28, 0.55); animation: tfa-in 200ms ease-out;
+}
+@keyframes tfa-in { from { opacity: 0; transform: translateY(10px) scale(0.985); } }
+
+/* ---------- brand panel ---------- */
+.tfa-aside {
+  position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 24px;
+  padding: 36px 32px; color: #fff; overflow: hidden;
+  background: radial-gradient(120% 80% at 25% 0%, #2a3a9c 0%, var(--navy) 45%, var(--navy-deep) 100%);
+}
+.tfa-scene { position: relative; display: grid; place-items: center; height: 210px; }
+.tfa-shield { position: relative; width: 112px; height: auto; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.35)); }
+.tfa-ring { position: absolute; left: 50%; top: 50%; border-radius: 50%; border: 1px solid rgba(157, 176, 255, 0.28); transform: translate(-50%, -50%); }
+.tfa-ring-1 { width: 170px; height: 170px; }
+.tfa-ring-2 { width: 250px; height: 250px; border-color: rgba(157, 176, 255, 0.18); }
+.tfa-ring-3 { width: 340px; height: 340px; border-color: rgba(157, 176, 255, 0.1); }
+.tfa-aside-title { margin: 0 0 16px; font-size: 24px; line-height: 1.2; font-weight: 800; letter-spacing: -0.02em; }
+.tfa-points { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.tfa-points li { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; line-height: 1.45; color: rgba(255, 255, 255, 0.82); }
+.tfa-points svg { flex: none; width: 14px; height: 14px; margin-top: 1px; padding: 2px; border-radius: 50%; box-sizing: content-box;
+  background: rgba(157, 176, 255, 0.2); fill: none; stroke: #b9c6ff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- form side ---------- */
+.tfa-main { display: flex; align-items: center; padding: 40px; background: var(--sheet); }
+.tfa-card { width: 100%; }
+.tfa-card h1 { margin: 0 0 6px; font-size: 28px; line-height: 1.15; font-weight: 800; letter-spacing: -0.025em; color: var(--ink); }
+.tfa-card h2 { margin: 26px 0 6px; font-size: 17px; font-weight: 800; color: var(--ink); }
+.tfa-card h3 { margin: 20px 0 6px; font-size: 15px; font-weight: 700; color: var(--ink); }
+.tfa-card p { margin: 0 0 14px; }
+.tfa-lede { color: var(--muted); margin-bottom: 22px !important; }
+.tfa-card a { color: var(--link); }
+.tfa-card ul, .tfa-card ol { margin: 0 0 14px; padding-left: 20px; }
+.tfa-card li { margin-bottom: 6px; }
+.tfa-card hr { border: 0; border-top: 1px solid var(--line); margin: 22px 0; }
+.tfa-card code { padding: 3px 8px; border-radius: 8px; background: var(--field); border: 1px solid var(--line);
+  font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; letter-spacing: 0.08em; word-break: break-all; }
+
+/* fields */
+.tfa-field { margin-bottom: 16px; }
+.tfa-field label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.tfa-field input[type=text], .tfa-field input[type=password], .tfa-field input[type=tel],
+.tfa-field input[type=email], .tfa-field input[type=number], .tfa-field input:not([type]) {
+  width: 100%; height: 48px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 12px;
+  background: var(--field); color: var(--ink); font: inherit; font-size: 16px; outline: none;
+  transition: border-color 120ms, box-shadow 120ms, background 120ms;
+}
+.tfa-field input:hover { border-color: var(--muted); }
+.tfa-field input:focus { border-color: var(--link); box-shadow: 0 0 0 4px var(--focus); }
+.tfa-field.has-error input { border-color: var(--danger); }
+.tfa-help { margin: 6px 0 0 !important; font-size: 12.5px; color: var(--muted); }
+.tfa-error { margin: 6px 0 0 !important; font-size: 13px; color: var(--danger); }
+
+/* alerts */
+.tfa-alert { margin: 0 0 16px; padding: 10px 12px; border-radius: 10px; font-size: 13.5px; line-height: 1.45; }
+.tfa-alert p { margin: 0; }
+.tfa-alert p + p { margin-top: 6px; }
+.tfa-alert-error { background: var(--danger-bg); border: 1px solid var(--danger-line); color: var(--danger); }
+
+/* buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px;
+  border: 1.5px solid transparent; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 700;
+  text-decoration: none; cursor: pointer; transition: background 120ms, transform 120ms, border-color 120ms;
+}
+.btn:focus-visible { outline: 3px solid #6f86f0; outline-offset: 2px; }
+.btn-primary { background: var(--navy); color: #fff !important; box-shadow: 0 6px 16px rgba(24, 33, 97, 0.28); }
+.btn-primary:hover { background: var(--navy-mid); transform: translateY(-1px); }
+@media (prefers-color-scheme: dark) { .btn-primary { background: #3a50d8; } .btn-primary:hover { background: #4b61ea; } }
+.btn-secondary, .btn-info, .btn-success, .btn-warning { background: transparent; color: var(--ink) !important; border-color: var(--line); }
+.btn-secondary:hover, .btn-info:hover, .btn-success:hover, .btn-warning:hover { border-color: var(--muted); }
+.btn-link { min-height: 0; padding: 6px 4px; background: none; color: var(--link) !important; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; font-size: 14px; }
+.btn-block { width: 100%; }
+.btn-sm { min-height: 36px; padding: 0 14px; font-size: 13px; }
+.float-right { float: none; }
+
+.tfa-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+.tfa-actions .btn-primary { min-width: 140px; }
+.tfa-or { margin: 22px 0 10px !important; font-size: 12.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.tfa-others { display: grid; gap: 8px; }
+.tfa-backup { margin-top: 18px; text-align: center; }
+
+/* choose a method */
+.tfa-choices { display: grid; gap: 10px; margin-bottom: 4px; }
+.tfa-choice { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 14px; cursor: pointer; background: var(--field); transition: border-color 120ms, box-shadow 120ms; }
+.tfa-choice:hover { border-color: var(--muted); }
+.tfa-choice:has(input:checked) { border-color: var(--link); box-shadow: 0 0 0 4px var(--focus); background: var(--sheet); }
+.tfa-choice input { flex: none; width: 18px; height: 18px; margin-top: 3px; accent-color: var(--navy); }
+.tfa-choice-body { display: grid; gap: 2px; font-size: 13.5px; color: var(--muted); }
+.tfa-choice-body strong { font-size: 15px; color: var(--ink); }
+.tfa-choice-body em { margin-left: 6px; padding: 2px 8px; border-radius: 99px; font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ok); background: rgba(31, 157, 99, 0.14); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+
+/* authenticator app step */
+.tfa-steps { padding-left: 22px; }
+.tfa-steps li { margin-bottom: 12px; }
+.tfa-qr { margin-top: 12px; }
+.tfa-qr img, img.bg-white { display: block; width: 190px; height: 190px; padding: 10px; border-radius: 14px; background: #fff; border: 1px solid var(--line); }
+.tfa-manual { margin: 4px 0 6px; font-size: 14px; color: var(--muted); }
+.tfa-manual summary { cursor: pointer; font-weight: 600; color: var(--link); }
+
+/* backup codes and account security pages */
+.tfa-card ul li:has(+ li), .tfa-card ul li:last-child { overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  body { padding: 12px; align-items: start; }
+  .tfa { grid-template-columns: 1fr; border-radius: 18px; }
+  .tfa-aside { flex-direction: row; align-items: center; gap: 14px; padding: 18px 20px; }
+  .tfa-scene { height: auto; flex: none; }
+  .tfa-ring, .tfa-points { display: none; }
+  .tfa-shield { width: 44px; }
+  .tfa-aside-title { margin: 0; font-size: 17px; }
+  .tfa-main { padding: 26px 22px; }
+  .tfa-card h1 { font-size: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .tfa { animation: none; } .btn-primary:hover { transform: none; } }
+
+/* Perfectly circular TachGuard logo */
+.tfa-logo-circle {
+    position: relative;
+    z-index: 5;
+    width: 126px;
+    height: 126px;
+    min-width: 126px;
+    min-height: 126px;
+    border-radius: 50%;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+}
+
+.tfa-logo-circle img {
+    display: block;
+    width: 88px;
+    height: 88px;
+    object-fit: contain;
+    border-radius: 50%;
+}
+
+/* Mobile */
+@media (max-width: 760px) {
+    .tfa-logo-circle {
+        width: 64px;
+        height: 64px;
+        min-width: 64px;
+        min-height: 64px;
+    }
+
+    .tfa-logo-circle img {
+        width: 48px;
+        height: 48px;
+    }
+}
+
+/* Animated concentric TachGuard rings */
+.tfa-ring {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    border-radius: 50%;
+    border: 1px solid rgba(157, 176, 255, 0.35);
+    transform: translate(-50%, -50%);
+    animation: tfa-ring-pulse 4s ease-out infinite;
+    pointer-events: none;
+}
+
+.tfa-ring-1 {
+    width: 170px;
+    height: 170px;
+    animation-delay: 0s;
+}
+
+.tfa-ring-2 {
+    width: 250px;
+    height: 250px;
+    animation-delay: 1s;
+}
+
+.tfa-ring-3 {
+    width: 340px;
+    height: 340px;
+    animation-delay: 2s;
+}
+
+@keyframes tfa-ring-pulse {
+    0% {
+        transform: translate(-50%, -50%) scale(0.85);
+        opacity: 0.15;
+    }
+
+    50% {
+        opacity: 0.65;
+    }
+
+    100% {
+        transform: translate(-50%, -50%) scale(1.08);
+        opacity: 0.08;
+    }
+}
+
+/* Keep logo above the animated rings */
+.tfa-logo-circle {
+    position: relative;
+    z-index: 5;
+}
+
+/* Accessibility */
+@media (prefers-reduced-motion: reduce) {
+    .tfa-ring {
+        animation: none;
+    }
+}
+
+
+/* =====================================
+   CENTERED TACHGUARD BRANDING
+===================================== */
+
+.tfa-aside {
+    position: relative;
+    overflow: hidden;
+    min-height: 400px;
+}
+
+/* Use the entire branding panel as the positioning area */
+.tfa-scene {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+}
+
+/* Keep rings centered and contained within the panel */
+.tfa-ring {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    border: 1px solid rgba(157, 176, 255, 0.28);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    animation: tfa-ring-pulse 4s ease-out infinite;
+    pointer-events: none;
+}
+
+.tfa-ring-1 {
+    width: 44%;
+    height: 44%;
+    animation-delay: 0s;
+}
+
+.tfa-ring-2 {
+    width: 66%;
+    height: 66%;
+    animation-delay: 1s;
+}
+
+.tfa-ring-3 {
+    width: 88%;
+    height: 88%;
+    animation-delay: 2s;
+}
+
+/* Expanding ring animation */
+@keyframes tfa-ring-pulse {
+    0% {
+        transform: translate(-50%, -50%) scale(0.92);
+        opacity: 0.15;
+    }
+
+    50% {
+        opacity: 0.65;
+    }
+
+    100% {
+        transform: translate(-50%, -50%) scale(1);
+        opacity: 0.12;
+    }
+}
+
+/* Stationary centered logo */
+.tfa-logo-circle {
+    position: relative;
+    z-index: 5;
+    width: 126px;
+    height: 126px;
+    border-radius: 50%;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.tfa-logo-circle img {
+    width: 88px;
+    height: 88px;
+    object-fit: contain;
+}
+
+/* Keep branding text above the background animation */
+.tfa-aside-copy {
+    position: relative;
+    z-index: 6;
+    margin-top: auto;
+}
+
+/* Mobile */
+@media (max-width: 760px) {
+    .tfa-aside {
+        min-height: 180px;
+    }
+
+    .tfa-scene {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+    }
+
+    .tfa-ring-1 {
+        width: 44%;
+        height: 44%;
+    }
+
+    .tfa-ring-2 {
+        width: 66%;
+        height: 66%;
+    }
+
+    .tfa-ring-3 {
+        width: 88%;
+        height: 88%;
+    }
+
+    .tfa-logo-circle {
+        width: 76px;
+        height: 76px;
+    }
+
+    .tfa-logo-circle img {
+        width: 54px;
+        height: 54px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tfa-ring {
+        animation: none;
+    }
+}

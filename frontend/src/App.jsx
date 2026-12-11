@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 
 import Home from "./pages/Home";
@@ -6,11 +7,20 @@ import History from "./pages/History";
 import Detail from "./pages/Detail";
 import Stats from "./pages/Stats";
 import Privacy from "./pages/Privacy";
+import Downloads from "./pages/Downloads";
+import AuthProvider from "./auth/AuthProvider";
+import { useAuth } from "./auth/AuthContext";
 
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./App.css";
 
-function App() {
+function Shell() {
+  const { user, ready, openSignIn, logout } = useAuth();
+
+  useEffect(() => {
+    fetch("/api/v1/csrf/");
+  }, []);
+
   return (
     <BrowserRouter>
       <div className="tg-app">
@@ -22,16 +32,26 @@ function App() {
             <Link className="nav-link" to="/">Home</Link>
             <Link className="nav-link" to="/scan">Scan</Link>
             <Link className="nav-link" to="/history">History</Link>
+            <Link className="nav-link" to="/downloads">Downloads</Link>
             <Link className="nav-link" to="/stats">Stats</Link>
-            <Link className="nav-link" to="/privacy">Privacy</Link>
+            {ready && (user ? (
+              <div className="tg-nav-user">
+                <span className="tg-nav-email" title={user.email}>{user.email}</span>
+                <button className="tg-nav-btn" onClick={logout}>Sign out</button>
+              </div>
+            ) : (
+              <button className="tg-nav-btn tg-nav-btn-primary" onClick={() => openSignIn()}>Sign in</button>
+            ))}
           </div>
         </nav>
 
         <div className="container py-4 tg-main">
-          <Routes>
+          {/* key: when someone signs in or out, pages reload so they never show the previous person's data */}
+          <Routes key={user ? `user-${user.id}` : "guest"}>
             <Route path="/" element={<Home />} />
             <Route path="/scan" element={<Scan />} />
             <Route path="/history" element={<History />} />
+            <Route path="/downloads" element={<Downloads />} />
             <Route path="/scan/detail/:id" element={<Detail />} />
             <Route path="/stats" element={<Stats />} />
             <Route path="/privacy" element={<Privacy />} />
@@ -69,6 +89,14 @@ function App() {
 </footer>
       </div>
     </BrowserRouter>
+  );
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <Shell />
+    </AuthProvider>
   );
 }
 

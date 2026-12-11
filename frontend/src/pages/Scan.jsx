@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 
 function getCookie(name) {
@@ -13,6 +14,30 @@ const TABS = [
   { id: "email", label: "📧 Email" },
 ];
 
+const MAX_FOLDER_FILES = 50;   // keeps folder scans fast and inside the free AI limits
+const MAX_FILE_MB = 100; 
+
+function formatBytes(n) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+// Reads every file inside a dropped folder, including subfolders
+async function collectFiles(entry, out = []) {
+  if (entry.isFile) {
+    out.push(await new Promise((res, rej) => entry.file(res, rej)));
+  } else if (entry.isDirectory) {
+    const reader = entry.createReader();
+    let batch;
+    do {
+      batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+      for (const child of batch) await collectFiles(child, out);
+    } while (batch.length > 0);
+  }
+  return out;
+}
+
 function Scan() {
   const [tab, setTab] = useState("url");
   const [url, setUrl] = useState("");
@@ -27,8 +52,13 @@ function Scan() {
   const [folderProgress, setFolderProgress] = useState(null); // { text, pct }
   const [folderResults, setFolderResults] = useState(null);
 
+  const [noFileDialog, setNoFileDialog] = useState(false);
+  const [tooBig, setTooBig] = useState(null); // a chosen file that is over the limit
+  const [pendingFolder, setPendingFolder] = useState(null); // { name, files } waiting for confirmation
+
   const fileInputRef = useRef(null);
   const folderInputRef = useRef(null);
+  const emlRef = useRef(null);
 
   // Animate the risk bar when a result arrives
   useEffect(() => {
@@ -37,6 +67,20 @@ function Scan() {
     const t = setTimeout(() => setBarWidth(result.data.risk_score ?? 0), 50);
     return () => clearTimeout(t);
   }, [result]);
+
+  // Close the popups with the Escape key
+  useEffect(() => {
+  if (!noFileDialog && !pendingFolder && !tooBig) return;
+  const onKey = (e) => {
+    if (e.key === "Escape") {
+      setNoFileDialog(false);
+      setPendingFolder(null);
+      setTooBig(null);
+    }
+  };
+  window.addEventListener("keydown", onKey);
+  return () => window.removeEventListener("keydown", onKey);
+}, [noFileDialog, pendingFolder, tooBig]);
 
   function switchTab(id) {
     setTab(id);
@@ -57,11 +101,39 @@ function Scan() {
     setResult({ data, label });
   }
 
-  function handleDrop(e) {
+  function pickFile() {
+    setNoFileDialog(false);
+    fileInputRef.current.click();
+  }
+
+  async function handleDrop(e) {
     e.preventDefault();
     setDragging(false);
+
+    // Read the dropped items right away, before any await
+    const items = Array.from(e.dataTransfer.items || []);
+    const entries = items.map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+
+    // A folder was dropped: scan everything inside it
+    const dir = entries.find((en) => en.isDirectory);
+    if (dir) {
+      const files = [];
+      for (const en of entries) await collectFiles(en, files);
+      if (files.length > 0) setPendingFolder({ name: dir.name, files });
+      return;
+    }
+
     const file = e.dataTransfer.files[0];
     if (file) setSelectedFile(file);
+  }
+
+  function loadEml(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => setEmail(String(reader.result));
+    reader.readAsText(file);
+    e.target.value = "";
   }
 
   async function scanURL() {
@@ -82,7 +154,8 @@ function Scan() {
   }
 
   async function scanFile() {
-    if (!selectedFile) { alert("Please select a file first."); return; }
+    if (!selectedFile) { setNoFileDialog(true); return; }
+    if (selectedFile.size > MAX_FILE_MB * 1024 * 1024) { setTooBig(selectedFile); return; }
     startLoading();
     const form = new FormData();
     form.append("file", selectedFile);
@@ -99,8 +172,21 @@ function Scan() {
     }
   }
 
-  async function handleFolderSelect(e) {
+  function handleFolderSelect(e) {
     const files = Array.from(e.target.files);
+    e.target.value = ""; // lets you pick the same folder again later
+    if (files.length === 0) return;
+    const name = files[0].webkitRelativePath?.split("/")[0] || "Selected folder";
+    setPendingFolder({ name, files });
+  }
+
+  function confirmFolder() {
+    const { files } = pendingFolder;
+    setPendingFolder(null);
+    scanFolder(files.slice(0, MAX_FOLDER_FILES));
+  }
+
+  async function scanFolder(files) {
     if (files.length === 0) return;
 
     setResult(null);
@@ -109,6 +195,13 @@ function Scan() {
     const results = [];
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
+      if (file.size > MAX_FILE_MB * 1024 * 1024) {
+  results.push({
+    name: file.name, verdict: "error", risk_score: 0,
+    explanation: `Skipped: larger than ${MAX_FILE_MB} MB.`,
+  });
+  continue;
+}
       setFolderProgress({
         text: `Scanning ${i + 1} of ${files.length}: ${file.name}`,
         pct: ((i + 1) / files.length) * 100,
@@ -200,8 +293,8 @@ function Scan() {
             onDrop={handleDrop}
           >
             <div className="tg-drop-icon">📂</div>
-            <div className="tg-drop-title">Drop a file here</div>
-            <div className="tg-muted">or click to browse — any file type, max 25 MB</div>
+            <div className="tg-drop-title">Drop a file or a whole folder here</div>
+            <div className="tg-muted">or click to browse — zip files are opened safely, max {MAX_FILE_MB} MB</div>
             <input
               type="file"
               ref={fileInputRef}
@@ -261,6 +354,11 @@ function Scan() {
                     <div className="tg-folder-head">
                       <span className="tg-folder-name">{r.name}</span>
                       <div className="tg-folder-meta">
+                        {r.scan_id && (
+                          <Link className="tg-report-link" style={{ margin: 0 }} to={`/scan/detail/${r.scan_id}`}>
+                            Report →
+                          </Link>
+                        )}
                         <span className={`tg-badge tg-badge-${v}`}>{v}</span>
                         <span style={{ color: riskColor(r.risk_score), fontWeight: 600 }}>
                           {r.risk_score ?? "—"}/100
@@ -283,11 +381,17 @@ function Scan() {
           <textarea
             rows="8"
             className="form-control mb-3"
-            placeholder="Paste raw email here (From: / To: / Subject: / body)..."
+            placeholder="Paste raw email here, or upload a .eml file..."
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
-          <button className="btn btn-primary tg-btn" onClick={scanEmail}>⚡ Scan Email</button>
+          <div className="d-flex gap-2">
+            <button className="btn btn-primary tg-btn" onClick={scanEmail}>⚡ Scan Email</button>
+            <button className="btn btn-secondary tg-btn" onClick={() => emlRef.current.click()}>
+              📎 Upload .eml
+            </button>
+          </div>
+          <input type="file" accept=".eml,.txt" ref={emlRef} className="d-none" onChange={loadEml} />
         </div>
       )}
 
@@ -313,6 +417,7 @@ function Scan() {
           </div>
 
           <div className="tg-muted mb-3">{result.label}</div>
+          <Link className="tg-report-link" to={`/scan/detail/${data.scan_id}`}>View full report →</Link>
 
           <div className="tg-bar-track">
             <div className="tg-bar-fill" style={{ width: barWidth + "%", background: riskColor(risk) }} />
@@ -340,6 +445,80 @@ function Scan() {
           </div>
         </div>
       )}
+
+      {/* Popup: no file selected */}
+      {noFileDialog && (
+        <div className="tg-modal-backdrop" onClick={() => setNoFileDialog(false)}>
+          <div className="tg-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="tg-modal-icon tg-modal-icon-info">📂</div>
+            <h3 className="tg-modal-title">You have not selected any file</h3>
+            <p className="tg-modal-text">Choose a file from your computer and we will scan it.</p>
+            <div className="tg-modal-actions">
+              <button className="btn btn-secondary tg-btn" onClick={() => setNoFileDialog(false)}>
+                Cancel
+              </button>
+              <button className="btn btn-primary tg-btn" onClick={pickFile}>
+                Select File
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Popup: confirm after a folder is chosen */}
+      {pendingFolder && (() => {
+        const total = pendingFolder.files.length;
+        const size = pendingFolder.files.reduce((n, f) => n + f.size, 0);
+        const toScan = Math.min(total, MAX_FOLDER_FILES);
+        return (
+          <div className="tg-modal-backdrop" onClick={() => setPendingFolder(null)}>
+            <div className="tg-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="tg-modal-icon tg-modal-icon-info">📁</div>
+              <h3 className="tg-modal-title">Scan this folder?</h3>
+
+              <div className="tg-folder-chip">📁 {pendingFolder.name}</div>
+              <div className="tg-folder-stats">
+                <strong>{total}</strong> {total === 1 ? "file" : "files"} · {formatBytes(size)}
+              </div>
+
+              <p className="tg-modal-text">
+                Each file is checked one by one. Zip files are inspected safely in memory:
+                nothing is extracted, opened or run.
+              </p>
+              {total > MAX_FOLDER_FILES && (
+                <div className="tg-callout tg-modal-note">
+                  To keep scans fast, only the first {MAX_FOLDER_FILES} files will be scanned.
+                </div>
+              )}
+
+              <div className="tg-modal-actions">
+                <button className="btn btn-secondary tg-btn" onClick={() => setPendingFolder(null)}>
+                  Cancel
+                </button>
+                <button className="btn btn-primary tg-btn" onClick={confirmFolder}>
+                  Scan {toScan} {toScan === 1 ? "file" : "files"}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {tooBig && (
+  <div className="tg-modal-backdrop" onClick={() => setTooBig(null)}>
+    <div className="tg-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="tg-modal-icon tg-modal-icon-info">📦</div>
+      <h3 className="tg-modal-title">This file is too large</h3>
+      <div className="tg-folder-chip">{tooBig.name}</div>
+      <div className="tg-folder-stats">
+        {formatBytes(tooBig.size)} · the limit is {MAX_FILE_MB} MB
+      </div>
+      <div className="tg-modal-actions">
+        <button className="btn btn-primary tg-btn" onClick={() => setTooBig(null)}>OK</button>
+      </div>
+    </div>
+  </div>
+)}
     </div>
   );
 }

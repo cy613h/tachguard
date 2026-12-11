@@ -1,5 +1,7 @@
 import json
+
 from django.conf import settings
+from groq import Groq
 
 SYSTEM_PROMPT = """You are a phishing analyst. Judge the evidence and reply with ONLY a JSON object:
 {
@@ -26,11 +28,11 @@ def _extract_json(text: str) -> dict:
 
 
 def analyze_with_llm(kind: str, evidence: dict):
-    """Returns the model's JSON as a dict, or None if the call fails."""
+    """Returns the model's JSON as a dict, or None if every model fails."""
     if not settings.GROQ_API_KEY:
         return None
-        from groq import Groq
-    client = Groq(api_key=settings.GROQ_API_KEY)
+
+    client = Groq(api_key=settings.GROQ_API_KEY, timeout=25, max_retries=1)
 
     for model in settings.GROQ_MODELS:
         try:

@@ -1,0 +1,61 @@
+
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}{% endblock %} | TachGuard Admin</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="stylesheet" href="{% static 'guard/login.css' %}">
+  {% block extra_media %}{% endblock %}
+</head>
+<body>
+  <main class="tfa">
+    <aside class="tfa-aside">
+
+      <!-- TachGuard animated logo -->
+      <div class="tfa-scene" aria-hidden="true">
+        <span class="tfa-ring tfa-ring-1"></span>
+        <span class="tfa-ring tfa-ring-2"></span>
+        <span class="tfa-ring tfa-ring-3"></span>
+
+        <div class="tfa-logo-circle">
+          <img src="{% static 'guard/logo.png' %}" alt="">
+        </div>
+      </div>
+
+    </aside>
+
+    <section class="tfa-main">
+      {% block content_wrapper %}
+        <div class="tfa-card">
+          {% block content %}{% endblock %}
+        </div>
+      {% endblock %}
+    </section>
+  </main>
+
+  <script>
+    // Make verification inputs easier to use on mobile
+    document.querySelectorAll(
+      'input[name$="token"], input[name$="otp_token"]'
+    ).forEach(function (el) {
+      el.setAttribute('autocomplete', 'one-time-code');
+      el.setAttribute('inputmode', 'numeric');
+    });
+
+    document.querySelectorAll('input[name$="-number"]').forEach(function (el) {
+      el.setAttribute('type', 'tel');
+      el.setAttribute('placeholder', '0712 345 678');
+    });
+
+    var first = document.querySelector(
+      '.tfa-card input:not([type=hidden]):not([type=radio]):not([type=submit])'
+    );
+
+    if (first) first.focus();
+  </script>
+</body>
+</html>

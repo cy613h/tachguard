@@ -1,0 +1,16 @@
+{{ wizard.management_form }}
+{% if wizard.form.non_field_errors %}
+  <div class="tfa-alert tfa-alert-error" role="alert">{% for error in wizard.form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+{% endif %}
+{% for field in wizard.form %}
+  {% if field.is_hidden %}
+    {{ field }}
+  {% else %}
+    <div class="tfa-field{% if field.errors %} has-error{% endif %}">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<p class="tfa-help">{{ field.help_text }}</p>{% endif %}
+      {% for error in field.errors %}<p class="tfa-error" role="alert">{{ error }}</p>{% endfor %}
+    </div>
+  {% endif %}
+{% endfor %}

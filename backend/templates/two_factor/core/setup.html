@@ -1,0 +1,70 @@
+{% extends "two_factor/_base_focus.html" %}
+{% load i18n %}
+
+{% block extra_media %}{{ form.media }}{% endblock %}
+
+{% block content %}
+  <h1>{% block title %}Set up two-step sign-in{% endblock %}</h1>
+
+  {% if wizard.steps.current == 'welcome' %}
+    <p class="tfa-lede">After your password, you will enter a short code. That keeps your admin account safe even if your password leaks. It takes about two minutes.</p>
+  {% elif wizard.steps.current == 'method' %}
+    <p class="tfa-lede">How would you like to get your sign-in codes? You can add a text message or backup codes afterwards.</p>
+  {% elif wizard.steps.current == 'generator' %}
+    <ol class="tfa-steps">
+      <li>Install <strong>Google Authenticator</strong> on your phone (Microsoft Authenticator and Authy work too).</li>
+      <li>In the app, choose <strong>Add</strong>, then <strong>Scan a QR code</strong>, and scan this:
+        <div class="tfa-qr"><img src="{{ QR_URL }}" alt="QR code to scan with your authenticator app"></div>
+      </li>
+      <li>Type the 6-digit code the app shows.</li>
+    </ol>
+    <details class="tfa-manual">
+      <summary>Can't scan? Enter the key by hand</summary>
+      <p>Choose <strong>Enter a setup key</strong> in the app, then type this key:</p>
+      <p><code>{{ secret_key }}</code></p>
+    </details>
+  {% elif wizard.steps.current == 'sms' %}
+    <p class="tfa-lede">Enter the phone number that should receive the codes. We will send a test message to confirm it.</p>
+  {% elif wizard.steps.current == 'call' %}
+    <p class="tfa-lede">Enter the phone number we should call.</p>
+  {% elif wizard.steps.current == 'validation' %}
+    {% if challenge_succeeded %}
+      <p class="tfa-lede">We sent a text message with a 6-digit code. Enter it below. It can take a minute to arrive.</p>
+    {% else %}
+      <div class="tfa-alert tfa-alert-error" role="alert">
+        <p>We could not send the text message. Go back and check the phone number, or choose the authenticator app instead. If it keeps failing, the SMS service may not be set up yet.</p>
+      </div>
+    {% endif %}
+  {% endif %}
+
+  <form action="" method="post">{% csrf_token %}
+    {% if wizard.steps.current == 'method' %}
+      {{ wizard.management_form }}
+      <div class="tfa-choices" role="radiogroup">
+        {% for radio in wizard.form.method %}
+          <label class="tfa-choice" for="{{ radio.id_for_label }}">
+            {{ radio.tag }}
+            <span class="tfa-choice-body">
+              {% if radio.data.value == 'generator' %}
+                <strong>Authenticator app <em>Recommended</em></strong>
+                <span>Google Authenticator or a similar app. Works without a mobile signal.</span>
+              {% elif radio.data.value == 'sms' %}
+                <strong>Text message</strong>
+                <span>We send a 6-digit code to your phone. Needs a mobile signal.</span>
+              {% else %}
+                <strong>{{ radio.choice_label }}</strong>
+              {% endif %}
+            </span>
+          </label>
+        {% endfor %}
+      </div>
+    {% else %}
+      {% include "two_factor/_wizard_forms.html" %}
+    {% endif %}
+
+    {# hidden submit button to enable [enter] key #}
+    <input type="submit" value="" hidden />
+
+    {% include "two_factor/_wizard_actions.html" %}
+  </form>
+{% endblock %}

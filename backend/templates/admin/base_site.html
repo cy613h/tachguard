@@ -1,0 +1,20 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'guard/admin.css' %}">{% endblock %}
+
+{% block branding %}
+<div id="site-name">
+  <a class="tg-brand" href="{% url 'admin:index' %}">
+    {% include "admin/_logo.html" %}
+    <strong>{{ site_header }}</strong>
+  </a>
+</div>
+{% if user.is_anonymous %}
+  {% include "admin/color_theme_toggle.html" %}
+{% endif %}
+{% endblock %}
+
+{% block nav-global %}{% endblock %}
