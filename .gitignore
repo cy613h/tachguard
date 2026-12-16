@@ -5,3 +5,5 @@ db.sqlite3
 .env
 dist/
 backend/tach/
+ml_data/
+backend/guard/analysis/*.joblib

@@ -19,6 +19,7 @@ from .analysis.file_rules import build_evidence, scan_bytes, summarize
 from .analysis.llm import analyze_with_llm
 from .analysis.scoring import FLOOR, combine, fallback_explanation
 from .analysis.url_rules import analyze_url
+from .analysis.ml_model import email_text_from_raw, predict_email, predict_url
 from .models import Download, Scan
 from .ownership import (claim_anonymous_scans, get_anon_id, login_required_json,
                         owned_downloads, owned_scans, owner_fields)
@@ -47,11 +48,11 @@ def error(detail, status=400):
     return JsonResponse({"error": True, "detail": detail}, status=status)
 
 
-def finalize(request, scan_type, input_ref, rules_score, rules_signals, llm, details=None, extra=None):
+def finalize(request, scan_type, input_ref, rules_score, rules_signals, llm, details=None, extra=None, ml_text=None):
     """Combine rules + AI into one verdict, save it, and build the response."""
     has_critical = any(s.get("critical") for s in rules_signals)
     result = combine(
-        {"rules": rules_score, "ml": None, "llm": llm["risk_score"] if llm else None},
+        {"rules": rules_score, "ml": (predict_url(input_ref) if scan_type == "url" else predict_email(ml_text) if scan_type == "email" and ml_text else None), "llm": llm["risk_score"] if llm else None},
         floor=FLOOR if has_critical else None,
     )
 
@@ -141,7 +142,7 @@ def scan_email(request):
     llm = analyze_with_llm("email", result["evidence"])
     label = result["subject"] or "(no subject)"
     return finalize(request, "email", label, result["score"], result["signals"], llm,
-                    details=result["details"], extra={"subject": label})
+                    details=result["details"], extra={"subject": label}, ml_text=email_text_from_raw(raw))
 
 
 # ── History, detail, stats ────────────────────────────────────────────────────
