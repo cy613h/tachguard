@@ -19,7 +19,7 @@ from .analysis.file_rules import build_evidence, scan_bytes, summarize
 from .analysis.llm import analyze_with_llm
 from .analysis.scoring import FLOOR, combine, fallback_explanation
 from .analysis.url_rules import analyze_url
-from .analysis.ml_model import email_text_from_raw, predict_email, predict_url
+from .analysis.ml_model import email_text_from_raw, predict_email, predict_file, predict_url
 from .models import Download, Scan
 from .ownership import (claim_anonymous_scans, get_anon_id, login_required_json,
                         owned_downloads, owned_scans, owner_fields)
@@ -48,11 +48,11 @@ def error(detail, status=400):
     return JsonResponse({"error": True, "detail": detail}, status=status)
 
 
-def finalize(request, scan_type, input_ref, rules_score, rules_signals, llm, details=None, extra=None, ml_text=None):
+def finalize(request, scan_type, input_ref, rules_score, rules_signals, llm, details=None, extra=None, ml_text=None, ml_score=None):
     """Combine rules + AI into one verdict, save it, and build the response."""
     has_critical = any(s.get("critical") for s in rules_signals)
     result = combine(
-        {"rules": rules_score, "ml": (predict_url(input_ref) if scan_type == "url" else predict_email(ml_text) if scan_type == "email" and ml_text else None), "llm": llm["risk_score"] if llm else None},
+        {"rules": rules_score, "ml": (predict_url(input_ref) if scan_type == "url" else predict_email(ml_text) if scan_type == "email" and ml_text else ml_score), "llm": llm["risk_score"] if llm else None},
         floor=FLOOR if has_critical else None,
     )
 
@@ -114,19 +114,21 @@ def scan_file(request):
     if upload.size > MAX_UPLOAD:
         return error(f"File is larger than the {settings.MAX_UPLOAD_MB} MB limit.", 413)
 
-    result = scan_bytes(upload.name, upload.read())
+    data = upload.read()
+    result = scan_bytes(upload.name, data)
 
-    # Skip the AI for files with nothing to read and nothing suspicious (saves free-tier quota)
-    llm = None
-    if result["text"] or result["signals"] or result["children"]:
+        # Every file goes through the AI. If it fails (e.g. free-tier limit), the scan still finishes without it.
+    try:
         llm = analyze_with_llm("file", build_evidence(result))
+    except Exception:
+        llm = None
 
     details = {
         "file": {k: result[k] for k in ("name", "size", "kind_label", "sha256")},
         "children": [summarize(c) for c in result["children"]],
         "links": result["links"],
     }
-    return finalize(request, "file", upload.name, result["score"], result["signals"], llm, details=details)
+    return finalize(request, "file", upload.name, result["score"], result["signals"], llm, details=details, ml_score=predict_file(result, data))
 
 
 @require_POST
